@@ -1,0 +1,91 @@
+<script>
+  const board = document.getElementById("board");
+  const message = document.getElementById("message");
+  const levelText = document.getElementById("levelText");
+
+  const allPics = ["🐶","🍎","🚗","⭐","🐱","🍌","⚽","🎵","🍕","🚀"];
+  let level = 1;
+  let opened = [];
+  let lock = false;
+
+  // 🔊 SOUND SYSTEM (no files needed)
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  function playSound(freq, duration = 0.15) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = freq;
+    osc.type = "sine";
+    gain.gain.value = 0.1;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function startLevel() {
+    board.innerHTML = "";
+    message.innerHTML = "";
+    opened = [];
+    lock = false;
+
+    levelText.textContent = "Level " + level;
+
+    let pairs = Math.min(2 + Math.floor(level / 2), allPics.length);
+    let pics = allPics.slice(0, pairs);
+    let cards = [...pics, ...pics];
+    cards.sort(() => Math.random() - 0.5);
+
+    let cols = Math.ceil(Math.sqrt(cards.length));
+    board.style.gridTemplateColumns = `repeat(${cols}, 70px)`;
+
+    cards.forEach(pic => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.textContent = "❓";
+
+      card.onclick = () => {
+        if (lock || card.classList.contains("matched") || opened.includes(card)) return;
+
+        playSound(600); // flip sound
+        card.textContent = pic;
+        card.classList.add("revealed");
+        opened.push(card);
+
+        if (opened.length === 2) {
+          lock = true;
+          setTimeout(checkMatch, 600);
+        }
+      };
+
+      card.dataset.pic = pic;
+      board.appendChild(card);
+    });
+  }
+
+  function checkMatch() {
+    const [a, b] = opened;
+
+    if (a.dataset.pic === b.dataset.pic) {
+      playSound(900, 0.2); // match sound
+      a.classList.add("matched");
+      b.classList.add("matched");
+    } else {
+      playSound(200, 0.2); // wrong sound
+      a.textContent = "❓";
+      b.textContent = "❓";
+      a.classList.remove("revealed");
+      b.classList.remove("revealed");
+    }
+
+    opened = [];
+    lock = false;
+
+    const matched = document.querySelectorAll(".matched").length;
+    if (matched === document.querySelectorAll(".card").length) {
+      playSound(1200, 0.4); // level complete 🎉
+      level++;
+      message.innerHTML = `<button onclick="startLevel()">Tap to Start Level ${level}</button>`;
+    }
+  }
+</script>
